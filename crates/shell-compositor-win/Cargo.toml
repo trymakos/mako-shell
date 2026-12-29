@@ -1,0 +1,12 @@
+[package]
+name = "shell-compositor-win"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+shell-domain.workspace = true
+shell-ui.workspace = true
+shell-ipc.workspace = true
+windows.workspace = true

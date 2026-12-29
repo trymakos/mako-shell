@@ -1,0 +1,11 @@
+[package]
+name = "shell-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+shell-domain.workspace = true
+mako-core.workspace = true
+mako-theme.workspace = true
