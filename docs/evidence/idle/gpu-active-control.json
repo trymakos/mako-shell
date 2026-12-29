@@ -1,0 +1,14 @@
+﻿{
+    "measured_at":  "2026-12-29T18:43:18.7888430-03:00",
+    "note":  "Positive control: posted 180 hover WM_MOUSEMOVE messages to the Dock during GPU sampling; pointer was not moved.",
+    "pid":  14328,
+    "samples":  12,
+    "rows":  120,
+    "max_percent":  0.41705677585557061,
+    "nonzero_rows":  9,
+    "present_before":  2,
+    "present_after":  272,
+    "present_delta":  270,
+    "samples_with_gpu":  9,
+    "raw_csv":  "docs/evidence/idle/gpu-active-control.csv"
+}

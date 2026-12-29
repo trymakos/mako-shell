@@ -18,6 +18,7 @@
 *.mov
 *.png
 *.jpg
+!docs/evidence/screenshots/*.png
 
 # Editor / OS
 .vscode/

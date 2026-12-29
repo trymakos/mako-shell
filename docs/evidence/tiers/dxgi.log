@@ -1,0 +1,13 @@
+mako-shell: [       0ms pid=14956] ui: starting Dock host
+mako-shell: [      45ms pid=14956] gpu: adapter=AMD Radeon(TM) Graphics dwm_composition=true
+mako-shell: [      53ms pid=14956] capture: trying tier=DxgiFallback
+mako-shell: [      66ms pid=14956] capture: success DxgiFallback: DXGI desktop duplication 1920x1080
+mako-shell: [      67ms pid=14956] capture: attempted DxgiFallback: DXGI desktop duplication 1920x1080
+mako-shell: [      91ms pid=14956] render: present=1 reason=initial canvas=346x165 pill=242x61
+mako-shell: [      94ms pid=14956] surface: tier=DxgiFallback requested=forced:DxgiFallback canvas=346x165 pill=242x61 dpi=96 adapter=AMD Radeon(TM) Graphics wda=WDA_NONE
+mako-shell: [      96ms pid=14956] ui: ready; message loop is event-driven (no timer, no frame loop)
+mako-shell: ready pid=14956 tier=DxgiFallback theme=dark dark=true canvas=346x165 pill=242x61 dpi=96 pipe=mako-shell-b5-Daniel
+mako-shell: [      97ms pid=14956] event hook: foreground=true
+mako-shell: [     100ms pid=14956] ipc: listening on mako-shell-b5-Daniel
+mako-shell: [     252ms pid=14956] ipc: request Status
+mako-shell: [     275ms pid=14956] ipc: request Status

@@ -9,4 +9,5 @@ publish.workspace = true
 shell-domain.workspace = true
 shell-ui.workspace = true
 shell-ipc.workspace = true
+image.workspace = true
 windows.workspace = true

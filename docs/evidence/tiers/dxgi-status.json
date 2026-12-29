@@ -1,0 +1,34 @@
+﻿{
+  "ok": true,
+  "status": {
+    "pid": 14956,
+    "version": "0.1.0",
+    "tier": "DxgiFallback",
+    "requested_tier": "forced:DxgiFallback",
+    "capture_detail": "DXGI desktop duplication 1920x1080",
+    "theme": "dark",
+    "dark": true,
+    "renderer": "D3D11 + DirectComposition + HLSL",
+    "adapter": "AMD Radeon(TM) Graphics",
+    "canvas": {
+      "width": 346,
+      "height": 165
+    },
+    "surface": {
+      "width": 242,
+      "height": 61
+    },
+    "dpi": 96,
+    "present_count": 1,
+    "capture_count": 1,
+    "idle": true,
+    "wda": "WDA_NONE",
+    "settings_launch": "not requested",
+    "ready": true,
+    "exited": false,
+    "theme_generation": 0,
+    "settings_generation": 0,
+    "uptime_ms": 277,
+    "pipe": "mako-shell-b5-Daniel"
+  }
+}

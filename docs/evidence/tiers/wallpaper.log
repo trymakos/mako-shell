@@ -1,0 +1,13 @@
+mako-shell: [       0ms pid=6488] ui: starting Dock host
+mako-shell: [      44ms pid=6488] gpu: adapter=AMD Radeon(TM) Graphics dwm_composition=true
+mako-shell: [      53ms pid=6488] capture: trying tier=WallpaperBlur
+mako-shell: [    1838ms pid=6488] capture: success WallpaperBlur: decoded 105_Sem_Titulo_20260909221019 (1).png (2012, 1132) -> 1920x1080
+mako-shell: [    1840ms pid=6488] capture: attempted WallpaperBlur: decoded 105_Sem_Titulo_20260909221019 (1).png (2012, 1132) -> 1920x1080
+mako-shell: [    1862ms pid=6488] render: present=1 reason=initial canvas=346x165 pill=242x61
+mako-shell: [    1866ms pid=6488] surface: tier=WallpaperBlur requested=forced:WallpaperBlur canvas=346x165 pill=242x61 dpi=96 adapter=AMD Radeon(TM) Graphics wda=WDA_NONE
+mako-shell: [    1868ms pid=6488] ui: ready; message loop is event-driven (no timer, no frame loop)
+mako-shell: ready pid=6488 tier=WallpaperBlur theme=dark dark=true canvas=346x165 pill=242x61 dpi=96 pipe=mako-shell-b5-Daniel
+mako-shell: [    1868ms pid=6488] event hook: foreground=true
+mako-shell: [    1871ms pid=6488] ipc: listening on mako-shell-b5-Daniel
+mako-shell: [    1871ms pid=6488] ipc: request Status
+mako-shell: [    1880ms pid=6488] ipc: request Status

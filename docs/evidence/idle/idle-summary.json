@@ -1,0 +1,76 @@
+﻿{
+    "MeasuredAt":  "2026-12-29T18:42:37.8197981-03:00",
+    "Method":  "Windows GPU Engine performance counter (per-process instances), Get-Process CPU/memory, mako-ctl present/capture counters",
+    "Host":  {
+                 "OS":  {
+                            "Caption":  "Microsoft Windows 11 Home Single Language",
+                            "Version":  "10.0.26200",
+                            "BuildNumber":  "26200"
+                        },
+                 "LogicalProcessors":  16,
+                 "Gpus":  [
+                              {
+                                  "Name":  "Parsec Virtual Display Adapter",
+                                  "DriverVersion":  "0.45.0.0"
+                              },
+                              {
+                                  "Name":  "AMD Radeon(TM) Graphics",
+                                  "DriverVersion":  "31.0.21925.1001"
+                              }
+                          ]
+             },
+    "Dock":  {
+                 "pid":  14328,
+                 "version":  "0.1.0",
+                 "tier":  "DwmSharedVisual",
+                 "requested_tier":  "auto",
+                 "capture_detail":  "WGC monitor 1920x1080, border disabled, cursor excluded",
+                 "theme":  "dark",
+                 "dark":  true,
+                 "renderer":  "D3D11 + DirectComposition + HLSL",
+                 "adapter":  "AMD Radeon(TM) Graphics",
+                 "canvas":  {
+                                "width":  346,
+                                "height":  165
+                            },
+                 "surface":  {
+                                 "width":  242,
+                                 "height":  61
+                             },
+                 "dpi":  96,
+                 "capture_count":  1,
+                 "present_count":  1,
+                 "idle":  true,
+                 "wda":  "WDA_NONE"
+             },
+    "Settle":  "ready was observed before measurement; pointer parked away when -ParkPointer was given; no ctl calls between the two status reads except this script",
+    "DurationSeconds":  31.381,
+    "GpuCounterSamples":  30,
+    "GpuCounterIntervalSeconds":  1,
+    "GpuOurProcessSamplesObserved":  30,
+    "GpuOurProcessInstanceRows":  300,
+    "GpuOurProcessAveragePercent":  0,
+    "GpuOurProcessMaxPercent":  0,
+    "GpuAllEngineSumAverage":  95.0493,
+    "GpuNote":  "Sum over all GPU engine instances is for context only and is not a normalized overall GPU percentage.",
+    "CpuSeconds":  0,
+    "CpuPercentOfAllLogicalProcessors":  0,
+    "WorkingSetBeforeBytes":  32595968,
+    "WorkingSetAfterBytes":  32546816,
+    "PrivateBytesBefore":  21696512,
+    "PrivateBytesAfter":  21696512,
+    "HandlesAfter":  293,
+    "ThreadsAfter":  16,
+    "PresentCountBefore":  1,
+    "PresentCountAfter":  1,
+    "PresentDelta":  0,
+    "CaptureCountBefore":  1,
+    "CaptureCountAfter":  1,
+    "CaptureDelta":  0,
+    "IdleAfter":  true,
+    "WdaAfter":  "WDA_NONE",
+    "PointerParked":  true,
+    "PointerOriginal":  "899,833",
+    "RawGpuCsv":  "X:\\Projects\\mako-shell\\docs\\evidence\\idle\\gpu-engine-samples.csv",
+    "RawSystemCsv":  "X:\\Projects\\mako-shell\\docs\\evidence\\idle\\gpu-system-summary.csv"
+}

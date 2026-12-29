@@ -18,6 +18,7 @@ pub struct ShellStatus {
     pub version: String,
     pub tier: String,
     pub requested_tier: String,
+    pub capture_detail: String,
     pub theme: ThemePreference,
     pub dark: bool,
     pub renderer: String,
@@ -30,6 +31,10 @@ pub struct ShellStatus {
     pub idle: bool,
     pub wda: String,
     pub settings_launch: String,
+    pub ready: bool,
+    pub exited: bool,
+    pub theme_generation: u64,
+    pub settings_generation: u64,
     pub uptime_ms: u64,
     pub pipe: String,
     #[serde(skip_serializing_if = "Option::is_none")]

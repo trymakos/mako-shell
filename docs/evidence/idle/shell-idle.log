@@ -1,0 +1,14 @@
+[       0ms pid=14328] ui: starting Dock host
+[      45ms pid=14328] gpu: adapter=AMD Radeon(TM) Graphics dwm_composition=true
+[      55ms pid=14328] capture: trying tier=DwmSharedVisual
+[      96ms pid=14328] capture: success DwmSharedVisual: WGC monitor 1920x1080, border disabled, cursor excluded
+[      97ms pid=14328] capture: attempted DwmSharedVisual: WGC monitor 1920x1080, border disabled, cursor excluded
+[     117ms pid=14328] render: present=1 reason=initial canvas=346x165 pill=242x61
+[     121ms pid=14328] surface: tier=DwmSharedVisual requested=auto canvas=346x165 pill=242x61 dpi=96 adapter=AMD Radeon(TM) Graphics wda=WDA_NONE
+[     122ms pid=14328] ui: ready; message loop is event-driven (no timer, no frame loop)
+[     122ms pid=14328] event hook: foreground=true
+[     125ms pid=14328] ipc: listening on mako-shell-b5-Daniel
+[     274ms pid=14328] ipc: request Status
+[    5300ms pid=14328] ipc: request Status
+[    6273ms pid=14328] ipc: request Status
+[   37692ms pid=14328] ipc: request Status
