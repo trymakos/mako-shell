@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use shell_domain::ThemePreference;
+use shell_domain::{DockDisplays, DockHideMode, ThemePreference};
 
 use crate::status::ShellStatus;
 
@@ -15,6 +15,12 @@ pub enum Request {
     ThemeGet,
     #[serde(rename = "theme.set")]
     ThemeSet { mode: ThemePreference },
+    #[serde(rename = "hide.set")]
+    HideSet { mode: DockHideMode },
+    #[serde(rename = "magnification.set")]
+    MagnificationSet { enabled: bool },
+    #[serde(rename = "displays.set")]
+    DisplaysSet { displays: DockDisplays },
     #[serde(rename = "settings.open")]
     SettingsOpen,
     #[serde(rename = "refresh")]
@@ -23,8 +29,7 @@ pub enum Request {
     Quit,
 }
 
-/// Reply to one request. Exactly one of `status`, `theme` or `message` is
-/// normally present on success.
+/// Reply to one request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Response {
     pub ok: bool,
@@ -97,6 +102,13 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<Request>("{\"op\":\"quit\"}").expect("decode"),
             Request::Quit
+        );
+        let hide = Request::HideSet {
+            mode: DockHideMode::Always,
+        };
+        assert_eq!(
+            serde_json::to_string(&hide).expect("encode"),
+            "{\"op\":\"hide.set\",\"mode\":\"always\"}"
         );
     }
 
