@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+fontdue.workspace = true
 shell-domain.workspace = true
 mako-core.workspace = true
 mako-theme.workspace = true
