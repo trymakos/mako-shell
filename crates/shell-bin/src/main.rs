@@ -1,7 +1,4 @@
-//! `mako-shell` entry point for the first extracted Dock slice.
-//!
-//! This binary contains no `unsafe` and no Win32 calls: it parses CLI options,
-//! starts the Windows compositor host and serves the NDJSON control pipe.
+//! `mako-shell` entry point: multi-monitor Dock host + NDJSON control pipe.
 
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -10,13 +7,16 @@ use std::time::Duration;
 
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, ToNsName, prelude::*};
 use shell_compositor_win::{DockHandle, DockHost, DockOptions, log};
-use shell_domain::{BackdropPreference, ThemePreference};
+use shell_domain::{BackdropPreference, DockDisplays, DockHideMode, ThemePreference};
 use shell_ipc::{Request, Response, default_pipe_name, read_message, write_message};
 
 #[derive(Debug)]
 struct Args {
     theme: ThemePreference,
     tier: BackdropPreference,
+    displays: DockDisplays,
+    hide_mode: DockHideMode,
+    magnification: bool,
     settings_exe: Option<PathBuf>,
     help: bool,
 }
@@ -26,6 +26,9 @@ impl Default for Args {
         Self {
             theme: ThemePreference::System,
             tier: BackdropPreference::Auto,
+            displays: DockDisplays::All,
+            hide_mode: DockHideMode::Never,
+            magnification: true,
             settings_exe: None,
             help: false,
         }
@@ -50,7 +53,6 @@ fn run() -> Result<(), String> {
         .as_str()
         .to_ns_name::<GenericNamespaced>()
         .map_err(|error| format!("control pipe name: {error}"))?;
-    // Bind first: this is the single-instance guard for the Dock slice.
     let listener = ListenerOptions::new()
         .name(name)
         .create_sync()
@@ -58,6 +60,9 @@ fn run() -> Result<(), String> {
     let options = DockOptions {
         initial_theme: args.theme,
         tier: args.tier,
+        displays: args.displays,
+        hide_mode: args.hide_mode,
+        magnification: args.magnification,
         settings_exe: args.settings_exe,
     };
     let host = DockHost::spawn(options)?;
@@ -70,16 +75,14 @@ fn run() -> Result<(), String> {
         }
     };
     eprintln!(
-        "mako-shell: ready pid={} tier={} theme={} dark={} canvas={}x{} pill={}x{} dpi={} pipe={}",
+        "mako-shell: ready pid={} docks={} apps={} tier={} theme={} hide={} mag={} pipe={}",
         ready.pid,
+        ready.dock_count,
+        ready.tracked_apps,
         ready.tier,
         ready.theme.label(),
-        ready.dark,
-        ready.canvas.width,
-        ready.canvas.height,
-        ready.surface.width,
-        ready.surface.height,
-        ready.dpi,
+        ready.hide_mode.label(),
+        ready.magnification,
         pipe_name
     );
     let shutdown = Arc::new((Mutex::new(false), Condvar::new()));
@@ -163,6 +166,18 @@ fn handle_request(handle: &DockHandle, request: Request) -> (Response, bool) {
             Ok(status) => (Response::status(status), false),
             Err(error) => (Response::error(error), false),
         },
+        Request::HideSet { mode } => match handle.set_hide_mode(mode) {
+            Ok(status) => (Response::status(status), false),
+            Err(error) => (Response::error(error), false),
+        },
+        Request::MagnificationSet { enabled } => match handle.set_magnification(enabled) {
+            Ok(status) => (Response::status(status), false),
+            Err(error) => (Response::error(error), false),
+        },
+        Request::DisplaysSet { displays } => match handle.set_displays(displays) {
+            Ok(status) => (Response::status(status), false),
+            Err(error) => (Response::error(error), false),
+        },
         Request::SettingsOpen => match handle.open_settings() {
             Ok(detail) => (Response::message(detail), false),
             Err(error) => (Response::error(error), false),
@@ -184,25 +199,40 @@ fn parse_args<I: Iterator<Item = String>>(mut args: I) -> Result<Args, String> {
         match arg.as_str() {
             "--help" | "-h" => parsed.help = true,
             "--theme" => {
-                let value = args
+                let v = args
                     .next()
                     .ok_or_else(|| "--theme needs a value".to_owned())?;
-                parsed.theme = ThemePreference::parse(&value)
-                    .ok_or_else(|| format!("unknown theme '{value}' (system, light, dark)"))?;
+                parsed.theme = ThemePreference::parse(&v)
+                    .ok_or_else(|| format!("unknown theme '{v}' (system, light, dark)"))?;
             }
             "--tier" => {
-                let value = args
+                let v = args
                     .next()
                     .ok_or_else(|| "--tier needs a value".to_owned())?;
-                parsed.tier = BackdropPreference::parse(&value).ok_or_else(|| {
-                    format!("unknown tier '{value}' (auto, dwm, dxgi, wallpaper)")
+                parsed.tier = BackdropPreference::parse(&v)
+                    .ok_or_else(|| format!("unknown tier '{v}' (auto, dwm, dxgi, wallpaper)"))?;
+            }
+            "--displays" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| "--displays needs a value".to_owned())?;
+                parsed.displays = DockDisplays::parse(&v)
+                    .ok_or_else(|| format!("unknown displays '{v}' (main, all)"))?;
+            }
+            "--hide" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| "--hide needs a value".to_owned())?;
+                parsed.hide_mode = DockHideMode::parse(&v).ok_or_else(|| {
+                    format!("unknown hide mode '{v}' (never, always, when-covered)")
                 })?;
             }
+            "--no-magnification" => parsed.magnification = false,
             "--settings-exe" => {
-                let value = args
+                let v = args
                     .next()
                     .ok_or_else(|| "--settings-exe needs a path".to_owned())?;
-                parsed.settings_exe = Some(PathBuf::from(value));
+                parsed.settings_exe = Some(PathBuf::from(v));
             }
             other => return Err(format!("unknown argument '{other}' (try --help)")),
         }
@@ -211,20 +241,12 @@ fn parse_args<I: Iterator<Item = String>>(mut args: I) -> Result<Args, String> {
 }
 
 fn print_help() {
-    println!(
-        "mako-shell {} - extracted Dock slice",
-        env!("CARGO_PKG_VERSION")
-    );
+    println!("mako-shell {} - Mako v2 Dock", env!("CARGO_PKG_VERSION"));
     println!();
     println!("USAGE:");
     println!("  mako-shell [--theme system|light|dark] [--tier auto|dwm|dxgi|wallpaper]");
-    println!("             [--settings-exe PATH]");
+    println!("             [--displays main|all] [--hide never|always|when-covered]");
+    println!("             [--no-magnification] [--settings-exe PATH]");
     println!();
-    println!("  --theme    initial appearance preference (default: system)");
-    println!("  --tier     backdrop capture tier; auto uses DWM -> DXGI -> wallpaper");
-    println!("  --settings-exe  path to mako-settings.exe for the Settings icon");
-    println!();
-    println!("CONTROL (see mako-ctl --help):");
-    println!("  status, theme [system|light|dark], settings open, refresh (recapture), quit, ping");
-    println!("  control pipe: {}", default_pipe_name());
+    println!("CONTROL (see mako-ctl --help): {}", default_pipe_name());
 }

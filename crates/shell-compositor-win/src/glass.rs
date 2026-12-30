@@ -1,9 +1,4 @@
-//! Dock glass pass.
-//!
-//! The HLSL is the legacy `platform-windows/src/dock_glass.hlsl` verbatim. The
-//! uniform layout and draw state are extracted from legacy `dock_glass.rs`
-//! (`Constants`, `Program`, `draw`) at `bd5419d`; the Dock's frosted wide blur
-//! is produced once by `blur.rs`, mirroring `GlassBlur` + `smeared`.
+//! Dock & Liquid Glass menu shader pass (`dock_glass.hlsl` verbatim from legacy `bd5419d`).
 
 use std::mem::size_of;
 
@@ -15,7 +10,7 @@ use windows::Win32::Graphics::Direct3D11::{
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R16G16_FLOAT;
 use windows::core::s;
 
-use shell_ui::DockLayout;
+use shell_ui::{DockScene, GlassMenuLayout, PixelSize, RectF, ScreenRect};
 
 use crate::d3d::{Program, Texture, compile_source};
 use crate::dcomp::DCompWindowSurface;
@@ -85,15 +80,62 @@ impl GlassRenderer {
         })
     }
 
-    /// Draw the glass pill and its shadow into the current backbuffer.
-    pub fn draw(
+    /// Draws the live Dock glass pill into `surface`.
+    pub fn draw_scene(
         &self,
         surface: &mut DCompWindowSurface,
-        layout: &DockLayout,
+        scene: &DockScene,
         dark: bool,
         backdrop: &GlassBackdrop<'_>,
     ) -> Result<(), String> {
-        let (width, height) = (layout.canvas.width, layout.canvas.height);
+        self.draw_pill(
+            surface,
+            scene.canvas,
+            scene.monitor,
+            scene.window,
+            scene.pill,
+            scene.pill.height * 0.5 * 0.77,
+            scene.scale,
+            dark,
+            backdrop,
+        )
+    }
+
+    /// Draws a floating Liquid Glass context menu capsule using the exact same Dock shader.
+    pub fn draw_menu(
+        &self,
+        surface: &mut DCompWindowSurface,
+        layout: &GlassMenuLayout,
+        dark: bool,
+        backdrop: &GlassBackdrop<'_>,
+    ) -> Result<(), String> {
+        self.draw_pill(
+            surface,
+            layout.canvas,
+            layout.monitor,
+            layout.window,
+            layout.pill,
+            layout.corner_radius,
+            layout.scale,
+            dark,
+            backdrop,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_pill(
+        &self,
+        surface: &mut DCompWindowSurface,
+        canvas: PixelSize,
+        monitor: ScreenRect,
+        window: ScreenRect,
+        pill: RectF,
+        corner_radius: f32,
+        scale: f32,
+        dark: bool,
+        backdrop: &GlassBackdrop<'_>,
+    ) -> Result<(), String> {
+        let (width, height) = (canvas.width, canvas.height);
         if !surface.resize_if_needed(width, height) {
             return Err("swap-chain ResizeBuffers failed".to_owned());
         }
@@ -107,24 +149,21 @@ impl GlassRenderer {
         .map_err(|error| format!("glass RTV: {error}"))?;
         let target = target.ok_or_else(|| "glass RTV missing".to_owned())?;
 
-        let mut constants = constants_for(layout, dark, backdrop.blurred_scale);
-        // The current capture covers the monitor behind the Dock. Map canvas
-        // pixels to monitor pixels and sample the (possibly stretched) backdrop.
+        let mut constants = constants_for(pill, corner_radius, scale, dark, backdrop.blurred_scale);
         constants.crop = [
-            (layout.monitor.x - layout.window.x) as f32,
-            (layout.monitor.y - layout.window.y) as f32,
-            layout.monitor.width.max(1) as f32,
-            layout.monitor.height.max(1) as f32,
+            (monitor.x - window.x) as f32,
+            (monitor.y - window.y) as f32,
+            monitor.width.max(1) as f32,
+            monitor.height.max(1) as f32,
         ];
         constants.sampling = [
-            1.0 / layout.monitor.width.max(1) as f32,
-            1.0 / layout.monitor.height.max(1) as f32,
+            1.0 / monitor.width.max(1) as f32,
+            1.0 / monitor.height.max(1) as f32,
             0.0,
             1.0,
         ];
 
-        // SAFETY: The UI thread owns this immediate context and the resources
-        // are from its device. `constants` lives until the GPU copies it.
+        // SAFETY: The UI thread owns this immediate context and resources.
         unsafe {
             self.context.UpdateSubresource(
                 &self.program.constants,
@@ -164,9 +203,13 @@ impl GlassRenderer {
     }
 }
 
-fn constants_for(layout: &DockLayout, dark: bool, blurred_scale: [f32; 2]) -> Constants {
-    let scale = layout.scale;
-    let pill = layout.pill;
+fn constants_for(
+    pill: RectF,
+    corner_radius: f32,
+    scale: f32,
+    dark: bool,
+    blurred_scale: [f32; 2],
+) -> Constants {
     let level = if dark { 0.055 } else { 0.12 };
     let tint = if dark {
         [0.055, 0.055, 0.055, 0.0]
@@ -180,7 +223,7 @@ fn constants_for(layout: &DockLayout, dark: bool, blurred_scale: [f32; 2]) -> Co
             pill.width * 0.5,
             pill.height * 0.5,
         ],
-        geometry: [pill.height * 0.5 * 0.77, 1.0, scale, 60.0 * scale],
+        geometry: [corner_radius, 1.0, scale, 60.0 * scale],
         optics: [1.52, 0.18, BLUR_DIPS * scale, level],
         lighting: [-0.60, -0.80, 0.34 * 2.75, 0.0],
         tint,

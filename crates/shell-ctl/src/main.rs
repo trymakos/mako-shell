@@ -1,10 +1,10 @@
-//! `mako-ctl` - tiny NDJSON client for the first Dock slice.
+//! `mako-ctl` - NDJSON client for controlling the running `mako-shell` Dock.
 
 use std::io::BufReader;
 use std::time::Duration;
 
 use interprocess::local_socket::{GenericNamespaced, ToNsName, prelude::*};
-use shell_domain::ThemePreference;
+use shell_domain::{DockDisplays, DockHideMode, ThemePreference};
 use shell_ipc::{Request, Response, default_pipe_name, read_message, write_message};
 
 fn main() {
@@ -57,6 +57,27 @@ fn parse_request(args: &[String]) -> Result<Request, String> {
                 .map(|mode| Request::ThemeSet { mode })
                 .ok_or_else(|| format!("unknown theme '{mode}' (system, light, dark)")),
         },
+        "hide" => {
+            let mode = args
+                .get(1)
+                .ok_or_else(|| "hide needs a mode (never, always, when-covered)".to_owned())?;
+            DockHideMode::parse(mode)
+                .map(|mode| Request::HideSet { mode })
+                .ok_or_else(|| format!("unknown hide mode '{mode}' (never, always, when-covered)"))
+        }
+        "magnification" => match args.get(1).map(String::as_str) {
+            Some("on" | "true" | "1") => Ok(Request::MagnificationSet { enabled: true }),
+            Some("off" | "false" | "0") => Ok(Request::MagnificationSet { enabled: false }),
+            _ => Err("magnification needs on|off".to_owned()),
+        },
+        "displays" => {
+            let val = args
+                .get(1)
+                .ok_or_else(|| "displays needs main|all".to_owned())?;
+            DockDisplays::parse(val)
+                .map(|displays| Request::DisplaysSet { displays })
+                .ok_or_else(|| format!("unknown displays '{val}' (main, all)"))
+        }
         "settings" => match args.get(1).map(String::as_str) {
             Some("open") | None => Ok(Request::SettingsOpen),
             Some(other) => Err(format!("unknown settings command '{other}' (open)")),
@@ -67,19 +88,18 @@ fn parse_request(args: &[String]) -> Result<Request, String> {
 
 fn print_help() {
     println!(
-        "mako-ctl {} - control the running mako-shell Dock",
+        "mako-ctl {} - control mako-shell Dock",
         env!("CARGO_PKG_VERSION")
     );
     println!();
     println!("USAGE:");
-    println!("  mako-ctl status          show tier, theme, surface, counters, error");
+    println!("  mako-ctl status");
     println!("  mako-ctl ping");
-    println!("  mako-ctl theme [get]     show the current appearance preference");
-    println!("  mako-ctl theme MODE      set system|light|dark live over IPC");
-    println!("  mako-ctl settings open   launch Settings from the Dock");
-    println!("  mako-ctl refresh         re-capture the desktop behind the Dock and redraw");
-    println!("  mako-ctl quit            stop the Dock");
-    println!();
-    println!("Replies are JSON on stdout. Exit code 0 for ok, 1 for refusal/failure.");
-    println!("Control pipe: {}", default_pipe_name());
+    println!("  mako-ctl theme [get|system|light|dark]");
+    println!("  mako-ctl hide never|always|when-covered");
+    println!("  mako-ctl magnification on|off");
+    println!("  mako-ctl displays main|all");
+    println!("  mako-ctl settings open");
+    println!("  mako-ctl refresh");
+    println!("  mako-ctl quit");
 }

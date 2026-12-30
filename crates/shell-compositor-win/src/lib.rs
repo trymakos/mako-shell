@@ -1,25 +1,23 @@
-//! The Windows host and compositor for the first shell vertical slice.
+//! Isolated Windows compositor & OS integration crate for `mako-shell`.
 //!
-//! All Win32, DirectComposition, D3D11, capture and HLSL FFI is isolated here.
-//! The pure crates (`shell-domain`, `shell-ui`, `shell-ipc`) have no OS calls.
-//!
-//! Provenance: `gpu.rs` and `dcomp.rs` are focused extractions of the legacy
-//! `shell/platform-windows/src/{gpu,dcomp}.rs` at `bd5419d`; the Dock glass
-//! HLSL and the blur pass are copied from the same legacy tree. The capture
-//! modules are a compact new host loop around the same Windows APIs because
-//! the legacy capture worker is >7,000 lines and pulls the whole Dock/menu
-//! cluster. See `docs/extraction-map.md` for the exact split.
+//! All Win32, Direct3D 11, DirectComposition, HLSL, capture, window-tracking,
+//! and icon-extraction FFI lives here behind explicit `// SAFETY:` comments.
 
+mod auto_hide;
 mod blur;
 mod capture;
 mod d3d;
 mod dcomp;
 mod glass;
+mod glass_menu;
 mod gpu;
 mod host;
 mod launch;
 mod logging;
+mod monitors;
 mod overlay;
+mod tracker;
+mod win_icons;
 
 pub use host::{DockHandle, DockHost, DockOptions};
 pub use logging::log;

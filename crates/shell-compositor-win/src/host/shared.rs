@@ -1,8 +1,4 @@
-//! Thread-safe handle shared between the Dock UI thread and the IPC server.
-//!
-//! Commands are pushed to a queue and the UI thread is woken with one private
-//! `WM_APP` message. Status updates are published under a mutex + condvar, so
-//! the control client can wait for an applied change instead of guessing.
+//! Thread-safe control handle shared between the Dock UI thread and the IPC server.
 
 use std::collections::VecDeque;
 use std::ffi::c_void;
@@ -10,7 +6,7 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use shell_domain::ThemePreference;
+use shell_domain::{DockDisplays, DockHideMode, ThemePreference};
 use shell_ipc::{ShellStatus, StatusSize, default_pipe_name};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
@@ -20,6 +16,9 @@ pub(crate) const WAKE_MESSAGE: u32 = WM_APP + 1;
 #[derive(Debug, Clone)]
 pub(crate) enum DockCommand {
     SetTheme(ThemePreference),
+    SetHideMode(DockHideMode),
+    SetMagnification(bool),
+    SetDisplays(DockDisplays),
     OpenSettings,
     Refresh,
     Quit,
@@ -37,7 +36,7 @@ struct Shared {
     started: Instant,
 }
 
-/// Cloneable control handle for the running Dock.
+/// Cloneable control handle for the running Dock(s).
 #[derive(Clone)]
 pub struct DockHandle {
     shared: Arc<Shared>,
@@ -58,6 +57,11 @@ impl DockHandle {
             canvas: StatusSize::default(),
             surface: StatusSize::default(),
             dpi: 96,
+            dock_count: 0,
+            tracked_apps: 0,
+            hide_mode: DockHideMode::Never,
+            magnification: true,
+            displays: DockDisplays::All,
             present_count: 0,
             capture_count: 0,
             idle: false,
@@ -67,6 +71,7 @@ impl DockHandle {
             exited: false,
             theme_generation: 0,
             settings_generation: 0,
+            config_generation: 0,
             uptime_ms: 0,
             pipe: default_pipe_name(),
             last_error: None,
@@ -117,8 +122,7 @@ impl DockHandle {
             self.shared.hwnd.load(Ordering::Acquire)
         };
         if hwnd != 0 {
-            // SAFETY: The handle was published by the UI thread for this shared
-            // instance; a lost race during shutdown makes PostMessage fail.
+            // SAFETY: Wakes the UI thread message loop via private `WM_APP` message.
             let _ = unsafe {
                 PostMessageW(
                     Some(HWND(hwnd as *mut c_void)),
@@ -166,38 +170,8 @@ impl DockHandle {
         });
     }
 
-    /// Wait until `ready` is set, or the UI thread failed/exited.
     pub fn wait_ready(&self, timeout: Duration) -> Result<ShellStatus, String> {
-        let deadline = Instant::now() + timeout;
-        let mut state = self
-            .shared
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        loop {
-            if state.status.ready {
-                let mut status = state.status.clone();
-                status.uptime_ms = self.shared.started.elapsed().as_millis() as u64;
-                return Ok(status);
-            }
-            if state.status.exited {
-                return Err(state
-                    .status
-                    .last_error
-                    .clone()
-                    .unwrap_or_else(|| "mako-shell exited before it became ready".to_owned()));
-            }
-            let now = Instant::now();
-            if now >= deadline {
-                return Err("timed out waiting for mako-shell to become ready".to_owned());
-            }
-            let (next, _) = self
-                .shared
-                .cv
-                .wait_timeout(state, deadline - now)
-                .unwrap_or_else(PoisonError::into_inner);
-            state = next;
-        }
+        self.wait_for(timeout, |s| s.ready)
     }
 
     fn wait_for(
@@ -237,31 +211,42 @@ impl DockHandle {
         }
     }
 
-    /// Apply a theme mode and wait until the Dock has applied it live.
     pub fn set_theme(&self, mode: ThemePreference) -> Result<ShellStatus, String> {
         let before = self.status().theme_generation;
         self.post(DockCommand::SetTheme(mode))?;
-        self.wait_for(Duration::from_secs(5), |status| {
-            status.theme == mode && status.theme_generation > before
+        self.wait_for(Duration::from_secs(5), |s| {
+            s.theme == mode && s.theme_generation > before
         })
     }
 
-    /// Ask the Dock to redraw from its current backdrop and wait for the frame.
+    pub fn set_hide_mode(&self, mode: DockHideMode) -> Result<ShellStatus, String> {
+        let before = self.status().config_generation;
+        self.post(DockCommand::SetHideMode(mode))?;
+        self.wait_for(Duration::from_secs(5), |s| s.config_generation > before)
+    }
+
+    pub fn set_magnification(&self, enabled: bool) -> Result<ShellStatus, String> {
+        let before = self.status().config_generation;
+        self.post(DockCommand::SetMagnification(enabled))?;
+        self.wait_for(Duration::from_secs(5), |s| s.config_generation > before)
+    }
+
+    pub fn set_displays(&self, displays: DockDisplays) -> Result<ShellStatus, String> {
+        let before = self.status().config_generation;
+        self.post(DockCommand::SetDisplays(displays))?;
+        self.wait_for(Duration::from_secs(8), |s| s.config_generation > before)
+    }
+
     pub fn refresh(&self) -> Result<ShellStatus, String> {
         let before = self.status().present_count;
         self.post(DockCommand::Refresh)?;
-        self.wait_for(Duration::from_secs(5), |status| {
-            status.present_count > before
-        })
+        self.wait_for(Duration::from_secs(5), |s| s.present_count > before)
     }
 
-    /// Launch Settings from the Dock and report the outcome (success or not).
     pub fn open_settings(&self) -> Result<String, String> {
         let before = self.status().settings_generation;
         self.post(DockCommand::OpenSettings)?;
-        let status = self.wait_for(Duration::from_secs(6), |status| {
-            status.settings_generation > before
-        })?;
+        let status = self.wait_for(Duration::from_secs(6), |s| s.settings_generation > before)?;
         if status.settings_launch.starts_with("failed") {
             Err(status.settings_launch)
         } else {
@@ -269,12 +254,11 @@ impl DockHandle {
         }
     }
 
-    /// Ask the Dock to quit and wait for the UI thread to exit.
     pub fn quit(&self, timeout: Duration) -> Result<(), String> {
         if self.status().exited {
             return Ok(());
         }
         self.post(DockCommand::Quit)?;
-        self.wait_for(timeout, |status| status.exited).map(|_| ())
+        self.wait_for(timeout, |s| s.exited).map(|_| ())
     }
 }
