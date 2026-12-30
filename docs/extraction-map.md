@@ -112,10 +112,41 @@ smaller than the legacy Dock renderer:
 
 ## Still legacy / not started
 
-The entire legacy `platform-windows` crate (440 files) remains where it was. In particular:
-`dwm_capture.rs`, `dock_capture.rs`, `dock_glass.rs`, `window.rs`, `probe_dwm_visual.rs`,
-`glass_blur.rs`, `glass_menu.rs`, `menu_glass_gpu.rs`, menu bar, launcher, Settings, Finder,
-the full `shell-core` i18n/catalog and all app-specific crates. No legacy file was modified.
+The legacy monorepo `X:\Projects\mako` remains untouched and reference-only. Still to extract in
+future blocks: menu bar (`menu_bar_window`, `menu_bar_controller`, `menu_glass_gpu`, tray/app
+menus), launcher, Settings app on `mako-sdk`, Finder, Desktop, drag-to-reorder / Trash utility
+slot / launch bounce, and `mako-ipc` promotion into `mako-sdk`.
 
-Also not started: the SDK `mako-ipc` crate (the shell-local `shell-ipc` protocol is a staging
-home), `shell-ports`, the menu-bar extraction, and a new Settings surface.
+---
+
+## Dock v2 parity extraction (2026-12-30)
+
+All six requested Dock capabilities (real OS icons, open-window tracking, macOS magnification,
+Liquid Glass context menu, auto-hide, and multi-monitor) were extracted into the pure/OS split
+with every `.rs` file enforced at `<= 500` lines and `#![forbid(unsafe_code)]` in pure crates
+(`crates/shell-domain/tests/architecture_rules.rs`).
+
+| Destination | Origin at legacy `bd5419d` | Responsibility |
+| --- | --- | --- |
+| `crates/shell-domain/src/i18n.rs` | Shell-local i18n design | EN-US & PT-BR catalog for all Dock & menu labels (zero hardcoded UI text). |
+| `crates/shell-domain/src/dock.rs` | `shell/shell-core/src/dock.rs` | `DockModel`, `DockItem`, `WindowInfo`, pinned/running reconciliation, separator rule, app ID normalization. |
+| `crates/shell-domain/src/visibility.rs` | `shell/shell-core/src/dock_visibility.rs` | `DockHideMode`, `DockVisibility` pure state machine (`HIDE_DELAY`, fullscreen suppression, engaged menu hold), `DockSlide` critically damped spring. |
+| `crates/shell-domain/src/display.rs` | `shell/shell-core/src/display.rs` | `DockDisplays`, `DockAppsScope`, `MonitorSpec`, `target_displays`, `reconcile_docks`. |
+| `crates/shell-domain/src/menu.rs` | `shell/shell-ui/src/glass_menu.rs` & `shell-bin` | `GlassMenuEntry`, `DockMenuAction`, i18n-backed item & Dock background menu builders. |
+| `crates/shell-ui/src/magnify.rs` | `shell/shell-ui/src/dock_layout.rs` | Cosine-squared `magnification_curve`, `Spring1D`, `DockAnimator`, `DockScene` (resting pill + live expanding pill + upward-growing icons + running indicator dots + separator + slide offset). |
+| `crates/shell-ui/src/dynamic_atlas.rs` | `shell/platform-windows/src/icons.rs` (`downscale_area_premul`) | Premultiplied BGRA `IconBitmap`, area-averaging downscaler, dynamic atlas packing real OS icons + procedural fallbacks + dot/solid sprites. |
+| `crates/shell-ui/src/menu_layout.rs`, `menu_paint.rs` | `shell/shell-ui/src/glass_menu.rs` | Concentric radii, resting-pill-anchored menu placement, `fontdue` text & hover-pill software overlay. |
+| `crates/shell-compositor-win/src/monitors.rs` | `shell/platform-windows/src/dock_edge.rs` | `EnumDisplayMonitors`, effective per-monitor DPI, `EnumDisplaySettingsW` refresh rate, user UI locale. |
+| `crates/shell-compositor-win/src/tracker.rs` | `shell/platform-windows/src/tracker.rs` | Event-driven `SetWinEventHook` + `EnumWindows` filtering (`DWMWA_CLOAKED`, floating widgets, ignored classes), fullscreen/coverage probes, activate/close/launch actions. |
+| `crates/shell-compositor-win/src/win_icons.rs` | `shell/platform-windows/src/icons.rs` | Idle-at-0% background COM STA worker (`PrivateExtractIconsW`, `SHGetImageList` JUMBO/EXTRALARGE, `WM_GETICON`, `SHGetFileInfoW`) with premultiplied BGRA extraction. |
+| `crates/shell-compositor-win/src/glass_menu.rs` | `shell/platform-windows/src/glass_menu.rs` | Reusable `WDA_NONE` floating Liquid Glass menu sharing `dock_glass.hlsl` + `GlassBlur` backdrop, anchored above resting `pill_rect.y`. |
+| `crates/shell-compositor-win/src/auto_hide.rs` | `shell/platform-windows/src/dock_edge.rs` | 2-px bottom-edge pointer trigger strip (hidden during fullscreen). |
+| `crates/shell-compositor-win/src/host/{mod,app,actions,surface,context,shared,timer}.rs` | New v2 multi-monitor host | Shared GPU/DComp/icons across per-monitor `DockSurface`s; high-resolution waitable timer at display refresh rate while animating, blocking `GetMessageW` (0% idle) when settled. |
+
+### Smoke & automated check record (2026-12-30)
+
+- `cargo fmt --all -- --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace`: **31 passed, 0 failed** (`shell-domain` 13 incl. `architecture_rules`, `shell-ipc` 5, `shell-ui` 13).
+- Live release smoke (`mako-shell.exe --theme dark --displays all`, Windows 11, 1920×1080 @ 144 Hz, AMD Radeon Graphics): `tier=DwmSharedVisual`, `wda=WDA_NONE`, `docks=1`, `tracked_apps=9` (4 pinned + 5 live apps), async real OS icon extraction finished in ~32 ms; live IPC `hide always`/`never`, `magnification off`/`on`, and `theme light`/`dark` applied on the same PID; settled 2 s window confirmed `idle=true` with `present_count` unchanged (`100 -> 100`); `mako-ctl quit` exited cleanly.
+- **Not manually exercised on physical hardware in this run:** multi-monitor desktop with 2+ physical monitors attached, physical mouse hover/right-click on the glass menu, and long-duration GPU counter sampling after the new animation loop (logic covered by unit tests and `present_count` idle stasis check).
